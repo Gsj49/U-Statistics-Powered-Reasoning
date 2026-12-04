@@ -1,0 +1,112 @@
+# @package _global_
+# Add this config group to an existing VERL RLOO task configuration.
+# Required inputs are supplied by the application's allocation section.
+allocation:
+  method: pessimistic
+  clip_negative_c1: true
+  quantile_distribution: normal
+  budget: ???
+  lower: ???
+  upper: ???
+  prompts: ???
+  completions: ???
+  update_steps: ???
+  confidence: ???
+  jackknife_groups: ???
+  dp_size: ???
+  parameter_layers: ???
+  data_seed: ???
+
+# RLOO and the score-backward path share the same sequence-level gradient.
+algorithm:
+  adv_estimator: rloo
+  norm_adv_by_std_in_grpo: false
+  use_kl_in_reward: false
+  filter_groups:
+    enable: false
+  rollout_correction:
+    bypass_mode: false
+    rollout_is: null
+    rollout_rs: null
+
+actor_rollout_ref:
+  model:
+    use_remove_padding: true
+  actor:
+    ppo_epochs: 1
+    entropy_coeff: 0.0
+    use_kl_loss: false
+    policy_loss:
+      loss_mode: vanilla
+    loss_agg_mode: seq-mean-token-sum-norm
+    shuffle: false
+    use_prefix_grouper: false
+    ulysses_sequence_parallel_size: 1
+    fsdp_config:
+      ulysses_sequence_parallel_size: 1
+
+trainer:
+  use_legacy_worker_impl: disable
+  balance_batch: false
+
+  adaptive_g:
+    enable: true
+    mode: score_unbiased
+    response_budget: ${allocation.budget}
+    candidate_group_sizes: ["${allocation.lower}", "${allocation.upper}"]
+    fractional_g: true
+    fractional_target: integer
+    # Check each step; an allocation is changed only when an estimate is available.
+    update_interval: 1
+    warmup_steps: 0
+    ema_beta: 0.0
+
+  ghost_score:
+    estimator_mode: joint_probe
+    probe_steps: ${allocation.update_steps}
+    probe_every: 1
+    probe_at_step_zero: true
+    probe_rollout_group_size: ${allocation.completions}
+    probe_num_groups: ${allocation.prompts}
+    probe_data_seed: ${allocation.data_seed}
+    probe_group_selection: random
+    probe_rounds: 1
+    probe_streaming_pool: true
+    probe_ema_beta: 0.0
+    probe_backward_mode: separate
+    probe_single_score_backward: true
+    probe_debias_coefficients: true
+    probe_groups_per_micro_batch: 1
+    probe_group_size: 1
+    probe_gradient_checkpointing: true
+    module_mode: last_n_linear
+    module_filter: all
+    last_n_layers: ${allocation.parameter_layers}
+    include_lm_head: false
+    offload_activations_to_cpu: true
+
+  c1_sketch:
+    enable: true
+    full_coordinates: true
+    accumulation_device: gpu
+    ema_beta: 0.0
+    module_mode: last_n_linear
+    module_filter: all
+    last_n_layers: ${allocation.parameter_layers}
+    include_lm_head: false
+
+  probe_selection:
+    version: 1
+    method: ${allocation.method}
+    budget: ${allocation.budget}
+    lower: ${allocation.lower}
+    upper: ${allocation.upper}
+    dp_size: ${allocation.dp_size}
+    jackknife_groups: ${allocation.jackknife_groups}
+    quantile: ${allocation.confidence}
+    quantile_distribution: ${allocation.quantile_distribution}
+    clip_negative_c1: ${allocation.clip_negative_c1}
+
+  online_m:
+    enable: true
+    artifact_dir: ${trainer.default_local_dir}/allocation_updates

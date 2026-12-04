@@ -1,0 +1,36 @@
+{
+  "repository": "https://github.com/verl-project/verl",
+  "commit": "e9972368aa6a6078eacd7f0678bdfdd0196ce7b5",
+  "version": "0.8.0.dev",
+  "algorithm_files": [
+    "verl/experimental/dataset/sampler.py",
+    "verl/trainer/ppo/adaptive_g.py",
+    "verl/trainer/ppo/allocation.py",
+    "verl/trainer/ppo/distributed_jackknife.py",
+    "verl/trainer/ppo/jackknife.py",
+    "verl/trainer/ppo/joint_probe.py",
+    "verl/trainer/ppo/joint_probe_history.py",
+    "verl/trainer/ppo/allocation_update.py",
+    "verl/trainer/ppo/probe_numerics.py",
+    "verl/trainer/ppo/ray_trainer.py",
+    "verl/trainer/ppo/allocation_schedule.py",
+    "verl/utils/adaptive_g_history.py",
+    "verl/utils/group_allocation.py",
+    "verl/workers/engine/base.py",
+    "verl/workers/engine/fsdp/transformer_impl.py",
+    "verl/workers/engine/utils.py",
+    "verl/workers/engine_workers.py",
+    "verl/workers/utils/fsdp2_local_grad_hook.py",
+    "verl/workers/utils/ghost_score_gram.py",
+    "verl/workers/utils/group_grad_sketch.py",
+    "verl/workers/utils/losses.py",
+    "verl/workers/utils/single_score_config.py",
+    "verl/workers/utils/single_score_joint.py"
+  ],
+  "components": "Adaptive estimation and selection, VERL training integration, and CPU MSE diagnostics",
+  "public_methods": [
+    "pessimistic",
+    "biased",
+    "debiased"
+  ]
+}

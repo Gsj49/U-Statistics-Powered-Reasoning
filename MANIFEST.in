@@ -1,0 +1,18 @@
+include README.md LICENSE pyproject.toml setup.py
+include requirements-test.txt
+include requirements-mse.txt
+graft verl
+graft mse
+graft figures
+graft examples/policy_optimization
+graft tests
+graft provenance
+global-exclude *.py[cod] .DS_Store ._* .env .env.* *.pem *.key
+prune .git
+prune .venv
+prune .cache
+prune .ruff_cache
+prune .pytest_cache
+prune outputs
+prune data
+prune models

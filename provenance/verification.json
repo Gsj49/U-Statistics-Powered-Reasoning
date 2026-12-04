@@ -1,0 +1,27 @@
+{
+  "verification_scope": "Algorithm implementation with synthetic inputs and CPU replay of MSE statistics",
+  "cpu_unit_tests": 24,
+  "checks": [
+    "Finite-group correction against matrix inversion",
+    "Streaming jackknife against direct recomputation",
+    "Pessimistic objective and clipping",
+    "Normal and Student-t quantiles",
+    "Budget preservation and configurable allocation bounds",
+    "Sampler ordering and allocation-update scheduling",
+    "Explicit parameter requirements",
+    "Training configuration and selection wiring",
+    "MC snapshot checksums, numeric schema and paired uncertainty",
+    "CPU selection replay, averaging before reference minimisation, and explicit missing-MC handling",
+    "MSE replay imports independently of the training stack"
+  ],
+  "training_example": {
+    "hydra_composition": "passed",
+    "configuration_and_selection_checks": "passed"
+  },
+  "mse_replay": {
+    "checkpoint_count": 19,
+    "retained_estimation_batches": 14103,
+    "selection_consistency_checks": 70515,
+    "max_relative_excess_absolute_error": 8.881784197001252e-14
+  }
+}
