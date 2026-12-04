@@ -25,22 +25,11 @@
 
 ---
 
-Official implementation of **[U-Statistics-Powered LLM Reasoning](https://arxiv.org/abs/2611.33064)**. This repository provides streaming U-statistic moment estimation, exact finite-group bias correction, single-pass grouped jackknife uncertainty quantification, pessimistic group-size selection integrated into [VERL](https://github.com/verl-project/verl), and standalone CPU tools for replaying gradient-MSE evaluations.
+Official implementation of **[U-Statistics-Powered LLM Reasoning](https://arxiv.org/abs/2611.33064)** in [VERL](https://github.com/verl-project/verl), with standalone CPU tools for gradient-MSE evaluation.
 
 ## Overview
 
-Group Relative Policy Optimization (GRPO) and related leave-one-out reinforcement learning algorithms train reasoning models by sampling $B$ prompts and generating $G$ completions per prompt at each step. When token generation dominates training time, fixing the per-step budget $N = BG$ creates a fundamental allocation trade-off: a larger group size $G$ sharpens within-prompt baselines at the expense of fewer distinct prompts $B$, whereas a smaller $G$ broadens prompt coverage with noisier baselines.
-
-Because the leave-one-out policy gradient for each prompt is a second-order U-statistic, its Hoeffding decomposition yields an exact three-term mean squared error (MSE) identity:
-
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="figures/equations/gradient-mse-dark.svg">
-    <img src="figures/equations/gradient-mse-light.svg" alt="MSE of the RLOO gradient equals c1/B + c2/(BG) + c3/[BG(G-1)] = [c1 G + c2 + c3/(G-1)]/N, where N = BG.">
-  </picture>
-</p>
-
-Here $c_1$ captures between-prompt gradient variability, while $c_2$ and $c_3$ capture within-prompt variability. Under a fixed sampling budget $N = BG$, minimizing gradient MSE reduces to minimizing the allocation loss $\ell(G)$ and estimating a variance ratio:
+Under a fixed per-step sampling budget $N = BG$, GRPO-type algorithms balance prompt diversity ($B$ prompts) against within-prompt baseline accuracy ($G$ completions per prompt). Because each prompt's leave-one-out gradient is a second-order U-statistic, Hoeffding's decomposition gives $\mathrm{MSE}\{\widehat{\bm g}_{B,G}(\theta)\} = \{c_1 G + c_2 + c_3/(G-1)\}/N$, recasting group-size selection into estimating the variance ratio between within-prompt ($c_3$) and between-prompt ($c_1$) variability:
 
 <p align="center">
   <picture>
@@ -49,7 +38,7 @@ Here $c_1$ captures between-prompt gradient variability, while $c_2$ and $c_3$ c
   </picture>
 </p>
 
-Estimating $G^*$ from a small pilot batch of $b$ prompts and $g$ completions per prompt exposes a counterintuitive bias-variance trade-off. Naive plug-in estimation without finite-group correction (**Biased**) retains a positive bias of order $O(1/g)$ in the denominator $c_1$ that increasing the prompt count $b$ alone cannot eliminate. Exact finite-group bias removal (**Debiased**) achieves the fastest convergence rate among the three rules in the regular regime where $c_1$ is estimated accurately, yet in LLM reasoning $c_1$ is frequently small relative to estimation noise (**weak signal**). Removing the positive denominator bias can then produce near-zero or negative $\widetilde c_1$ estimates, driving the selected group size to its upper bound. Our **Pessimistic** estimator penalizes each candidate $G$ by the grouped-jackknife standard error of its estimated loss, matching the convergence rate of the debiased estimator in the regular regime while preventing variance-ratio blow-up under weak signal.
+When estimating $G^*$ from a small pilot batch of $b$ prompts and $g$ responses, naive plug-in estimation (**Biased**) retains a positive $O(1/g)$ bias in $c_1$ that increasing $b$ alone cannot eliminate. Finite-group bias correction (**Debiased**) achieves the fastest convergence rate among the three rules in the regular regime, yet in LLM reasoning $c_1$ is often small relative to estimation noise (**weak signal**), where near-zero or negative $\widetilde c_1$ estimates push the selected group size to its upper bound. Penalizing each candidate $G$ by its estimated loss standard error (**Pessimistic**) matches the convergence rate of the debiased estimator in the regular regime while preventing variance-ratio blow-up under weak signal.
 
 <p align="center">
   <img src="figures/regime_comparison.png" width="96%" alt="Polynomial convergence rates of expected excess gradient MSE across sample-size regimes">
@@ -60,7 +49,7 @@ Estimating $G^*$ from a small pilot batch of $b$ prompts and $g$ completions per
 
 ## Adaptive GRPO Algorithm
 
-As the policy evolves during post-training, the variance ratio $c_3 / c_1$ and optimal group size $G^*$ shift across tasks and training stages. Rather than probing at every step, Algorithm 1 runs an independent pilot batch of $b$ prompts and $g$ responses only at scheduled steps $t \in \mathcal{T}$, updates the group size $G_t$, and reuses $G_t$ on fresh training rollouts under the fixed budget $N = B_t G_t$.
+Because the variance ratio $c_3 / c_1$ and optimal group size $G^*$ evolve across tasks and training stages, Algorithm 1 runs an independent pilot batch of $b$ prompts and $g$ responses at scheduled steps $t \in \mathcal{T}$, updates the group size $G_t$, and reuses $G_t$ on fresh training rollouts under the fixed budget $N = B_t G_t$.
 
 <p align="center">
   <img src="figures/adaptive_grpo.png" width="98%" alt="Algorithm 1 and streaming VERL integration pipeline">
@@ -78,13 +67,7 @@ At each scheduled update step, the pessimistic rule selects $\widehat G_{\mathrm
   </picture>
 </p>
 
-Here $(\widetilde c_1, \widetilde c_3)$ are the finite-group debiased variance estimates ($g \ge 3$), $\widehat\sigma(G)$ is the grouped-jackknife standard error of the estimated loss $G\widetilde c_1 + \widetilde c_3/(G-1)$, and $k$ is calibrated via a standard normal or Student-$t_{K-1}$ quantile at nominal confidence level $q$.
-
-**Systems highlights in this codebase:**
-
-- **Streaming $O(d)$ moment estimation** ([`single_score_joint.py`](verl/workers/utils/single_score_joint.py), [`joint_probe.py`](verl/trainer/ppo/joint_probe.py)): Recovers per-completion score norms and prompt gradients layer by layer on the final Transformer blocks, maintaining one vector sum and three scalar sums on GPU with $O(d)$ memory before solving the $4 \times 4$ linear bias-correction system in closed form.
-- **Zero-extra-pass grouped jackknife** ([`jackknife.py`](verl/trainer/ppo/jackknife.py), [`distributed_jackknife.py`](verl/trainer/ppo/distributed_jackknife.py)): Partitions pilot prompts into $K$ equal groups and forms leave-one-group-out moment replicates by subtracting cached CPU group sums from full-batch sums, requiring no extra forward or backward passes.
-- **Budget-preserving adaptive sampler** ([`pessimistic.py`](verl/trainer/ppo/pessimistic.py), [`allocation_rules.py`](verl/trainer/ppo/allocation_rules.py), [`sampler.py`](verl/experimental/dataset/sampler.py)): Projects selected group sizes onto executable prompt counts compatible with data-parallel ranks while keeping the per-step response budget $N$, training prompt order, and optimizer state intact.
+Here $(\widetilde c_1, \widetilde c_3)$ are the finite-group debiased variance estimates ($g \ge 3$), $\widehat\sigma(G)$ is the grouped-jackknife standard error of the estimated loss $G\widetilde c_1 + \widetilde c_3/(G-1)$, and $k$ is a standard normal or Student-$t_{K-1}$ quantile at confidence level $q$. In our VERL implementation, layer-wise hooks on the final Transformer blocks accumulate one vector sum and three scalar sums in $O(d)$ GPU memory to evaluate $(\widetilde c_1, \widetilde c_3)$ in closed form ([`single_score_joint.py`](verl/workers/utils/single_score_joint.py), [`joint_probe.py`](verl/trainer/ppo/joint_probe.py)). Partitioning the $b$ pilot prompts into $K$ equal groups yields $\widehat\sigma(G)$ by subtracting cached group sums from full-batch sums with no extra forward or backward passes ([`jackknife.py`](verl/trainer/ppo/jackknife.py)), and the selected allocation updates the batch sampler while preserving the response budget $N$, prompt order, and optimizer state ([`pessimistic.py`](verl/trainer/ppo/pessimistic.py), [`sampler.py`](verl/experimental/dataset/sampler.py)).
 
 ## Empirical Results
 
