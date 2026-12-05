@@ -2,7 +2,7 @@
 
 # U-Statistics-Powered LLM Reasoning
 
-**Shijin Gong**<sup>1,*</sup> · **Kai Ye**<sup>2,*</sup> · **Victor Chernozhukov**<sup>3,†</sup> · **Xinyu Zhang**<sup>4,1</sup> · **Chengchun Shi**<sup>2,†</sup>
+**Shijin Gong**<sup>1,&#42;</sup> · **Kai Ye**<sup>2,&#42;</sup> · **Victor Chernozhukov**<sup>3,†</sup> · **Xinyu Zhang**<sup>4,1</sup> · **Chengchun Shi**<sup>2,†</sup>
 
 <sup>1</sup>USTC &nbsp;·&nbsp; <sup>2</sup>LSE &nbsp;·&nbsp; <sup>3</sup>MIT &nbsp;·&nbsp; <sup>4</sup>CAS &nbsp;&nbsp; (*Equal contribution &nbsp; †Co-corresponding)
 
